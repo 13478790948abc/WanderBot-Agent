@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE
+.idea/
+.vscode/
+
+# 日志
+logs/
+*.log
+
+# 含本地凭据的配置文件（clone 后自行创建，参考 README）
+config.py
+
+# OS
+.DS_Store
+Thumbs.db

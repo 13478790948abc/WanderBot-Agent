@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WanderBot - 智能旅行助手</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #f5f7fa;
+            --bg-secondary: #ffffff;
+            --bg-tertiary: #e8ecf1;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #94a3b8;
+            --border: #e2e8f0;
+            --sidebar-width: 280px;
+            --right-panel-width: 320px;
+            --shadow: rgba(0, 0, 0, 0.05);
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ========== Login Page ========== */
+        .login-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--bg-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .login-overlay.hidden { display: none; }
+        .login-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 40px;
+            width: 400px;
+            max-width: 90vw;
+        }
+        .login-card h1 {
+            font-size: 28px;
+            color: var(--accent);
+            text-align: center;
+            margin-bottom: 8px;
+        }
+        .login-card p {
+            text-align: center;
+            color: var(--text-secondary);
+            margin-bottom: 32px;
+            font-size: 14px;
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus { border-color: var(--accent); }
+        .login-btn {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: none;
+            background: var(--accent);
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 8px;
+        }
+        .login-btn:hover { background: var(--accent-hover); }
+        .login-btn:disabled { background: #555; cursor: not-allowed; }
+        .login-toggle {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+        .login-toggle a {
+            color: var(--accent);
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .login-toggle a:hover { text-decoration: underline; }
+        .login-error {
+            color: #ff6b6b;
+            font-size: 13px;
+            text-align: center;
+            margin-top: 12px;
+            min-height: 20px;
+        }
+
+        /* ========== Main Layout ========== */
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+        .app-container.hidden { display: none; }
+
+        /* ========== Left Sidebar ========== */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+        .sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .sidebar-header h2 {
+            font-size: 18px;
+            color: var(--accent);
+            flex: 1;
+        }
+        .new-chat-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-primary);
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .new-chat-btn:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+        .conversation-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+        .conv-item {
+            padding: 12px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.15s;
+            font-size: 13px;
+            color: var(--text-primary);
+            position: relative;
+        }
+        .conv-item:hover { background: var(--bg-tertiary); }
+        .conv-item.active { background: var(--bg-tertiary); border: 1px solid var(--accent); }
+        .conv-item .conv-title {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .conv-item .conv-delete {
+            opacity: 0.45;
+            color: var(--text-muted);
+            font-size: 16px;
+            line-height: 1;
+            padding: 2px 6px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.15s;
+            flex-shrink: 0;
+        }
+        .conv-item:hover .conv-delete { opacity: 1; }
+        .conv-item .conv-delete:hover { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+        .sidebar-footer {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 600;
+            color: white;
+            flex-shrink: 0;
+        }
+        .user-info {
+            flex: 1;
+            overflow: hidden;
+        }
+        .user-info .username {
+            font-size: 13px;
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .logout-btn {
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+        .logout-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* ========== Chat Area ========== */
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .chat-header {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-secondary);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .chat-header .current-title {
+            font-size: 15px;
+            font-weight: 600;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        .welcome-msg {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+        .welcome-msg h3 {
+            font-size: 22px;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+        }
+        .welcome-msg p {
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .message {
+            margin-bottom: 20px;
+            display: flex;
+        }
+        .message.user { justify-content: flex-end; }
+        .message.assistant { justify-content: flex-start; }
+        .message-bubble {
+            max-width: 75%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            line-height: 1.7;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .message.user .message-bubble {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border-bottom-right-radius: 4px;
+        }
+        .message.assistant .message-bubble {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            border-bottom-left-radius: 4px;
+        }
+        .chat-input-area {
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+        }
+        .chat-input-area input {
+            flex: 1;
+            padding: 12px 16px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .chat-input-area input:focus { border-color: var(--accent); }
+        .chat-input-area button {
+            padding: 12px 28px;
+            border-radius: 10px;
+            border: none;
+            background: var(--accent);
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .chat-input-area button:hover { background: var(--accent-hover); }
+        .chat-input-area button:disabled { background: #555; cursor: not-allowed; }
+
+        /* ========== Right Panel ========== */
+        .right-panel {
+            width: var(--right-panel-width);
+            background: var(--bg-secondary);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+        .panel-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+        }
+        .panel-tab {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        .panel-tab:hover { color: var(--text-primary); }
+        .panel-tab.active {
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+        }
+        .panel-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+        .panel-section {
+            margin-bottom: 16px;
+        }
+        .panel-section-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 10px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--border);
+        }
+        .agent-card {
+            background: var(--bg-primary);
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            border: 1px solid var(--border);
+        }
+        .agent-card h4 {
+            font-size: 12px;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+        .agent-card .skill {
+            font-size: 11px;
+            color: var(--text-secondary);
+            padding: 2px 0;
+        }
+        .agent-card .status {
+            font-size: 11px;
+            color: #4caf50;
+            margin-top: 4px;
+        }
+        .memory-item {
+            background: var(--bg-primary);
+            border-radius: 6px;
+            padding: 8px 10px;
+            margin-bottom: 6px;
+            border: 1px solid var(--border);
+            font-size: 12px;
+        }
+        .memory-item p { color: var(--text-primary); margin-bottom: 2px; }
+        .memory-item .timestamp { font-size: 10px; color: var(--text-muted); }
+        .tool-record {
+            background: var(--bg-primary);
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            border: 1px solid var(--border);
+            font-size: 12px;
+        }
+        .tool-record .tool-name {
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 4px;
+        }
+        .tool-record .tool-detail {
+            color: var(--text-secondary);
+            font-size: 11px;
+            line-height: 1.5;
+        }
+        .empty-hint {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 13px;
+            padding: 30px 10px;
+        }
+
+        /* ========== Animations ========== */
+        .typing-indicator { display: inline-flex; gap: 4px; align-items: center; }
+        .typing-indicator span {
+            width: 6px; height: 6px; background: var(--text-secondary); border-radius: 50%;
+            animation: blink 1.4s infinite both;
+        }
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink {
+            0%, 80%, 100% { opacity: 0; }
+            40% { opacity: 1; }
+        }
+        .cursor {
+            display: inline-block;
+            width: 2px;
+            height: 1em;
+            background: var(--accent);
+            margin-left: 2px;
+            animation: cursor-blink 0.8s infinite;
+            vertical-align: text-bottom;
+        }
+        @keyframes cursor-blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* ========== Scrollbar ========== */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+    </style>
+</head>
+<body>
+
+<!-- ========== Login Page ========== -->
+<div class="login-overlay" id="loginOverlay">
+    <div class="login-card">
+        <h1>WanderBot</h1>
+        <p>基于A2A的旅行智能助手系统</p>
+
+        <div id="loginForm">
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" id="loginUsername" placeholder="请输入用户名" autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" id="loginPassword" placeholder="请输入密码" autocomplete="current-password">
+            </div>
+            <button class="login-btn" id="loginBtn" onclick="handleLogin()">登 录</button>
+            <div class="login-error" id="loginError"></div>
+            <div class="login-toggle">
+                还没有账号？<a onclick="showRegister()">立即注册</a>
+            </div>
+        </div>
+
+        <div id="registerForm" style="display:none;">
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" id="regUsername" placeholder="请输入用户名" autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label>昵称</label>
+                <input type="text" id="regNickname" placeholder="请输入昵称（可选）">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" id="regPassword" placeholder="请输入密码" autocomplete="new-password">
+            </div>
+            <div class="form-group">
+                <label>确认密码</label>
+                <input type="password" id="regPassword2" placeholder="再次输入密码" autocomplete="new-password">
+            </div>
+            <button class="login-btn" id="regBtn" onclick="handleRegister()">注 册</button>
+            <div class="login-error" id="regError"></div>
+            <div class="login-toggle">
+                已有账号？<a onclick="showLogin()">返回登录</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========== Main App ========== -->
+<div class="app-container hidden" id="appContainer">
+
+    <!-- Left Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>WanderBot</h2>
+            <button class="new-chat-btn" onclick="createConversation()" title="新建对话">+</button>
+        </div>
+        <div class="conversation-list" id="convList"></div>
+        <div class="sidebar-footer">
+            <div class="user-avatar" id="userAvatar">U</div>
+            <div class="user-info">
+                <div class="username" id="displayUsername">用户</div>
+            </div>
+            <button class="logout-btn" onclick="handleLogout()">退出</button>
+        </div>
+    </div>
+
+    <!-- Chat Area -->
+    <div class="chat-area">
+        <div class="chat-header">
+            <span class="current-title" id="currentTitle">新对话</span>
+        </div>
+        <div class="chat-messages" id="chatMessages">
+            <div class="welcome-msg">
+                <h3>欢迎使用 WanderBot</h3>
+                <p>我可以帮您查询天气、预定火车票/机票、查询演唱会门票、推荐景点、租车、旅游团报名等。<br>请在左侧选择或新建一个对话开始聊天。</p>
+            </div>
+        </div>
+        <div class="chat-input-area">
+            <input type="text" id="chatInput" placeholder="请输入您的问题..." autocomplete="off" disabled>
+            <button id="sendBtn" onclick="sendMessage()" disabled>发送</button>
+        </div>
+    </div>
+
+    <!-- Right Panel -->
+    <div class="right-panel">
+        <div class="panel-tabs">
+            <div class="panel-tab active" onclick="switchTab('agents', this)">Agent 状态</div>
+            <div class="panel-tab" onclick="switchTab('memory', this)">记忆面板</div>
+        </div>
+        <div class="panel-content" id="panelContent">
+            <div class="empty-hint">加载中...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ========== State ==========
+let token = localStorage.getItem('wb_token') || '';
+let currentUser = null;
+let conversations = [];
+let currentConvId = null;
+let currentTab = 'agents';
+let activeStreams = 0;  // 正在进行的流式请求数（用于控制发送按钮状态）
+
+// ========== Auth ==========
+function showLogin() {
+    document.getElementById('loginForm').style.display = 'block';
+    document.getElementById('registerForm').style.display = 'none';
+    document.getElementById('loginError').textContent = '';
+}
+function showRegister() {
+    document.getElementById('loginForm').style.display = 'none';
+    document.getElementById('registerForm').style.display = 'block';
+    document.getElementById('regError').textContent = '';
+}
+
+async function handleLogin() {
+    const username = document.getElementById('loginUsername').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    const errorEl = document.getElementById('loginError');
+    errorEl.textContent = '';
+
+    if (!username || !password) {
+        errorEl.textContent = '请输入用户名和密码';
+        return;
+    }
+
+    const btn = document.getElementById('loginBtn');
+    btn.disabled = true;
+    btn.textContent = '登录中...';
+
+    try {
+        const resp = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || '登录失败');
+
+        token = data.data.token;
+        currentUser = data.data;
+        localStorage.setItem('wb_token', token);
+        localStorage.setItem('wb_user', JSON.stringify(currentUser));
+        enterApp();
+    } catch (e) {
+        errorEl.textContent = e.message;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '登 录';
+    }
+}
+
+async function handleRegister() {
+    const username = document.getElementById('regUsername').value.trim();
+    const nickname = document.getElementById('regNickname').value.trim();
+    const password = document.getElementById('regPassword').value;
+    const password2 = document.getElementById('regPassword2').value;
+    const errorEl = document.getElementById('regError');
+    errorEl.textContent = '';
+
+    if (!username || !password) {
+        errorEl.textContent = '请输入用户名和密码';
+        return;
+    }
+    if (password !== password2) {
+        errorEl.textContent = '两次密码不一致';
+        return;
+    }
+    if (password.length < 4) {
+        errorEl.textContent = '密码至少4位';
+        return;
+    }
+
+    const btn = document.getElementById('regBtn');
+    btn.disabled = true;
+    btn.textContent = '注册中...';
+
+    try {
+        const resp = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password, nickname: nickname || username })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || '注册失败');
+
+        token = data.data.token;
+        currentUser = data.data;
+        localStorage.setItem('wb_token', token);
+        localStorage.setItem('wb_user', JSON.stringify(currentUser));
+        enterApp();
+    } catch (e) {
+        errorEl.textContent = e.message;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '注 册';
+    }
+}
+
+function handleLogout() {
+    token = '';
+    currentUser = null;
+    conversations = [];
+    currentConvId = null;
+    localStorage.removeItem('wb_token');
+    localStorage.removeItem('wb_user');
+    document.getElementById('loginOverlay').classList.remove('hidden');
+    document.getElementById('appContainer').classList.add('hidden');
+}
+
+function authHeaders() {
+    return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+}
+
+// ========== App Init ==========
+async function enterApp() {
+    document.getElementById('loginOverlay').classList.add('hidden');
+    document.getElementById('appContainer').classList.remove('hidden');
+
+    const user = JSON.parse(localStorage.getItem('wb_user') || '{}');
+    document.getElementById('displayUsername').textContent = user.nickname || user.username || '用户';
+    document.getElementById('userAvatar').textContent = (user.nickname || user.username || 'U')[0].toUpperCase();
+
+    await loadConversations();
+    loadAgents();
+    loadMemory();
+
+    // Auto-select first conversation
+    if (conversations.length > 0) {
+        selectConversation(conversations[0].id);
+    }
+}
+
+// ========== Conversations ==========
+async function loadConversations() {
+    try {
+        const resp = await fetch('/api/conversations', { headers: authHeaders() });
+        const data = await resp.json();
+        if (data.status === 'success') {
+            conversations = data.data;
+            renderConversationList();
+        }
+    } catch (e) {
+        console.error('Failed to load conversations:', e);
+    }
+}
+
+function renderConversationList() {
+    const list = document.getElementById('convList');
+    if (conversations.length === 0) {
+        list.innerHTML = '<div class="empty-hint">暂无对话<br>点击右上角 + 新建</div>';
+        return;
+    }
+    list.innerHTML = conversations.map(c => `
+        <div class="conv-item ${c.id === currentConvId ? 'active' : ''}"
+             onclick="selectConversation(${c.id})"
+             data-id="${c.id}">
+            <span class="conv-title">${escapeHtml(c.title)}</span>
+            <span class="conv-delete" onclick="event.stopPropagation(); deleteConversation(${c.id})" title="删除">×</span>
+        </div>
+    `).join('');
+}
+
+async function createConversation() {
+    try {
+        const resp = await fetch('/api/conversations', {
+            method: 'POST',
+            headers: authHeaders()
+        });
+        const data = await resp.json();
+        if (data.status === 'success') {
+            conversations.unshift(data.data);
+            renderConversationList();
+            selectConversation(data.data.id);
+        }
+    } catch (e) {
+        console.error('Failed to create conversation:', e);
+    }
+}
+
+async function deleteConversation(id) {
+    if (!confirm('确定删除这个对话吗？对话中的所有消息将一并删除。')) return;
+    try {
+        const resp = await fetch(`/api/conversations/${id}`, {
+            method: 'DELETE',
+            headers: authHeaders()
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.status !== 'success') {
+            alert('删除失败：' + (data.detail || '请稍后重试'));
+            return;
+        }
+        conversations = conversations.filter(c => c.id !== id);
+        if (currentConvId === id) {
+            currentConvId = null;
+            document.getElementById('chatMessages').innerHTML = `
+                <div class="welcome-msg">
+                    <h3>欢迎使用 WanderBot</h3>
+                    <p>请在左侧选择或新建一个对话开始聊天。</p>
+                </div>`;
+            document.getElementById('currentTitle').textContent = '新对话';
+            document.getElementById('chatInput').disabled = true;
+            document.getElementById('sendBtn').disabled = true;
+        }
+        renderConversationList();
+    } catch (e) {
+        console.error('Failed to delete conversation:', e);
+    }
+}
+
+async function selectConversation(id) {
+    currentConvId = id;
+    const conv = conversations.find(c => c.id === id);
+    if (conv) {
+        document.getElementById('currentTitle').textContent = conv.title;
+    }
+    renderConversationList();
+    document.getElementById('chatInput').disabled = false;
+    document.getElementById('sendBtn').disabled = activeStreams > 0;
+
+    // Load messages
+    try {
+        const resp = await fetch(`/api/conversations/${id}/messages`, { headers: authHeaders() });
+        const data = await resp.json();
+        if (data.status === 'success') {
+            renderMessages(data.data);
+        }
+    } catch (e) {
+        console.error('Failed to load messages:', e);
+    }
+}
+
+function renderMessages(messages) {
+    const container = document.getElementById('chatMessages');
+    if (messages.length === 0) {
+        container.innerHTML = `
+            <div class="welcome-msg">
+                <h3>开始新的对话</h3>
+                <p>输入您的问题，我来帮您处理旅行相关的一切事务。</p>
+            </div>`;
+        return;
+    }
+    container.innerHTML = messages.map(m => `
+        <div class="message ${m.role}">
+            <div class="message-bubble">${escapeHtml(m.content)}</div>
+        </div>
+    `).join('');
+    container.scrollTop = container.scrollHeight;
+}
+
+// ========== Chat ==========
+const chatMessages = document.getElementById('chatMessages');
+const chatInput = document.getElementById('chatInput');
+const sendBtn = document.getElementById('sendBtn');
+
+chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+    }
+});
+
+function addMessage(role, content) {
+    const welcome = chatMessages.querySelector('.welcome-msg');
+    if (welcome) welcome.remove();
+
+    const div = document.createElement('div');
+    div.className = `message ${role}`;
+    const bubble = document.createElement('div');
+    bubble.className = 'message-bubble';
+    bubble.innerHTML = escapeHtml(content);
+    div.appendChild(bubble);
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    return bubble;
+}
+
+function showTyping() {
+    const div = document.createElement('div');
+    div.className = 'message assistant';
+    div.innerHTML = `<div class="message-bubble"><div class="typing-indicator"><span></span><span></span><span></span></div> 思考中...</div>`;
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    return div;  // 返回元素引用，避免多个流共用固定 id 互相干扰
+}
+
+async function sendMessage() {
+    const text = chatInput.value.trim();
+    if (!text || !currentConvId) return;
+
+    // 固定发起请求时的会话ID：即使用户中途切换会话，
+    // 标题更新/消息渲染也只作用于原会话，不会串到新会话
+    const convId = currentConvId;
+    const isCurrent = () => currentConvId === convId;
+
+    chatInput.value = '';
+    activeStreams++;
+    sendBtn.disabled = true;
+    addMessage('user', text);
+    let typingEl = showTyping();
+
+    let fullText = '';
+    let bubble = null;
+    try {
+        const response = await fetch('/api/chat/stream', {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ message: text, conversation_id: convId })
+        });
+
+        if (typingEl) { typingEl.remove(); typingEl = null; }
+        // 只有仍停留在原会话时才渲染回复；否则回复由后端保存，切回后可见
+        if (isCurrent()) bubble = addMessage('assistant', '');
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+
+            for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed.startsWith('data: ')) continue;
+                const data = trimmed.slice(6);
+                if (data === '[DONE]') continue;
+
+                try {
+                    const parsed = JSON.parse(data);
+                    if (parsed.chunk) {
+                        fullText += parsed.chunk;
+                        if (bubble && isCurrent()) {
+                            bubble.innerHTML = escapeHtml(fullText) + '<span class="cursor"></span>';
+                            chatMessages.scrollTop = chatMessages.scrollHeight;
+                        }
+                    }
+                    if (parsed.type === 'title_update' && parsed.title) {
+                        // 更新发起请求的那个会话的标题（不是当前选中的会话）
+                        const conv = conversations.find(c => c.id === convId);
+                        if (conv) {
+                            conv.title = parsed.title;
+                            if (isCurrent()) {
+                                document.getElementById('currentTitle').textContent = parsed.title;
+                            }
+                            renderConversationList();
+                        }
+                    }
+                } catch (e) { /* skip */ }
+            }
+        }
+
+        if (bubble && isCurrent()) {
+            bubble.innerHTML = fullText
+                ? escapeHtml(fullText)
+                : '<span style="color:#888;">（未收到回复）</span>';
+        }
+
+    } catch (err) {
+        if (typingEl) { typingEl.remove(); typingEl = null; }
+        if (isCurrent()) addMessage('assistant', '请求失败，请检查网络连接。');
+    } finally {
+        activeStreams--;
+        if (activeStreams === 0) sendBtn.disabled = false;
+        chatInput.focus();
+        loadMemory();
+    }
+}
+
+// ========== Right Panel ==========
+function switchTab(tab, el) {
+    currentTab = tab;
+    document.querySelectorAll('.panel-tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    if (tab === 'agents') loadAgents();
+    else loadMemory();
+}
+
+async function loadAgents() {
+    if (currentTab !== 'agents') return;
+    try {
+        const resp = await fetch('/api/agents', { headers: authHeaders() });
+        const data = await resp.json();
+        const container = document.getElementById('panelContent');
+        if (data.data && data.data.length > 0) {
+            container.innerHTML = `
+                <div class="panel-section">
+                    <div class="panel-section-title">在线 Agent</div>
+                    ${data.data.map(a => `
+                        <div class="agent-card">
+                            <h4>${escapeHtml(a.name)}</h4>
+                            ${a.skills.map(s => `<div class="skill">• ${escapeHtml(s)}</div>`).join('')}
+                            <div class="status">● ${escapeHtml(a.status)}</div>
+                        </div>
+                    `).join('')}
+                </div>`;
+        } else {
+            container.innerHTML = '<div class="empty-hint">暂无Agent信息</div>';
+        }
+    } catch (e) {
+        console.error('Failed to load agents:', e);
+    }
+}
+
+async function loadMemory() {
+    if (currentTab !== 'memory') return;
+    try {
+        const resp = await fetch('/api/memory', { headers: authHeaders() });
+        const data = await resp.json();
+        const m = data.data;
+        const container = document.getElementById('panelContent');
+        container.innerHTML = `
+            <div class="panel-section">
+                <div class="panel-section-title">短期对话</div>
+                ${m.short_term_messages.length > 0
+                    ? m.short_term_messages.slice(-5).map(msg => `
+                        <div class="memory-item">
+                            <p><strong>${escapeHtml(msg.role)}:</strong> ${escapeHtml(msg.content.substring(0, 80))}${msg.content.length > 80 ? '...' : ''}</p>
+                            <div class="timestamp">${escapeHtml(msg.timestamp)}</div>
+                        </div>
+                    `).join('')
+                    : '<div class="memory-item"><p>暂无对话记录</p></div>'}
+            </div>
+            <div class="panel-section">
+                <div class="panel-section-title">用户偏好</div>
+                ${Object.keys(m.user_profile).length > 0
+                    ? Object.entries(m.user_profile).map(([k, v]) => `
+                        <div class="memory-item"><p><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</p></div>
+                    `).join('')
+                    : '<div class="memory-item"><p>暂无偏好设置</p></div>'}
+            </div>
+            <div class="panel-section">
+                <div class="panel-section-title">查询历史</div>
+                ${m.entity_history.length > 0
+                    ? m.entity_history.slice(-5).map(e => `
+                        <div class="memory-item">
+                            <p><strong>${escapeHtml(e.type)}:</strong> ${escapeHtml(e.query)}</p>
+                            <div class="timestamp">${escapeHtml(e.timestamp)}</div>
+                        </div>
+                    `).join('')
+                    : '<div class="memory-item"><p>暂无查询记录</p></div>'}
+            </div>`;
+    } catch (e) {
+        console.error('Failed to load memory:', e);
+    }
+}
+
+// ========== Utils ==========
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// ========== Init ==========
+(async function init() {
+    // Check if already logged in
+    if (token) {
+        try {
+            const resp = await fetch('/api/auth/me', { headers: authHeaders() });
+            if (resp.ok) {
+                const data = await resp.json();
+                currentUser = data.data;
+                enterApp();
+                return;
+            }
+        } catch (e) { /* token invalid */ }
+        localStorage.removeItem('wb_token');
+        localStorage.removeItem('wb_user');
+    }
+
+    // Show login page
+    document.getElementById('loginOverlay').classList.remove('hidden');
+
+    // Enter key for login
+    document.getElementById('loginPassword').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleLogin();
+    });
+    document.getElementById('regPassword2').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleRegister();
+    });
+})();
+</script>
+</body>
+</html>
